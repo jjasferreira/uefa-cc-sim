@@ -7,7 +7,7 @@
   let selected = $state(null);
 </script>
 
-<div class="flex justify-center py-1.5">
+<div class="flex justify-center mt-1.5 py-1.5">
   <Button
     id={coeff ? "hide coefficients" : "show coefficients"}
     onclick={() => (coeff = !coeff)}
@@ -63,7 +63,7 @@
                 onclick={() => (selected = teamid)}
               >
                 <div class="flex items-center justify-center w-6">
-                  <img class="h-6" src="team/{teamid}.svg" alt={teamid} />
+                  <img class="h-6" src="teams/{teamid}.svg" alt={teamid} />
                 </div>
                 <p class="flex items-center tracking-wide">
                   {team.name.toUpperCase()}

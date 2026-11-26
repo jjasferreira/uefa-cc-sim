@@ -17,7 +17,7 @@
           <div class="flex w-4 overflow-hidden rounded-full">
             <img
               class="object-cover"
-              src="country/{home.country}.svg"
+              src="countries/{home.country}.svg"
               alt={home.country}
             />
           </div>
@@ -34,7 +34,7 @@
             class="flex justify-center w-16 p-2 rounded-tr-full rounded-bl-3xl"
             style="background-color: {home.primary}"
           >
-            <img class="h-full" src="team/{home.id}.svg" alt={home.name} />
+            <img class="h-full" src="teams/{home.id}.svg" alt={home.name} />
           </div>
           <div class="w-16 py-1.5 my-1.5">
             <div
@@ -58,7 +58,7 @@
             class="flex justify-center w-16 p-2 rounded-tl-full"
             style="background-color: {away.primary}"
           >
-            <img class="h-full" src="team/{away.id}.svg" alt={away.name} />
+            <img class="h-full" src="teams/{away.id}.svg" alt={away.name} />
           </div>
         </div>
       </div>

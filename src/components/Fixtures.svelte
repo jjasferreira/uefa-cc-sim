@@ -19,10 +19,10 @@
   let selected = $state(null);
 </script>
 
-<section class="mt-3.5 max-w-full overflow-x-auto scrollbar-none px-px">
+<section class="mt-0.5 max-w-full px-px overflow-x-auto scrollbar-none">
   {#each pots as pot, n}
     <table
-      class="mb-5 table-fixed border-separate border-spacing-x-0.75 border-spacing-y-0.75"
+      class="pt-4.5 pb-0.5 table-fixed border-separate border-spacing-x-0.5 border-spacing-y-0.5"
       style="--pot-color: {n === 0
         ? 'var(--color-ucl-purple)'
         : n === 1
@@ -75,7 +75,7 @@
                 onclick={() => (selected = teamid)}
               >
                 <div class="flex items-center justify-center w-6">
-                  <img class="h-6" src="team/{teamid}.svg" alt={teamid} />
+                  <img class="h-6" src="teams/{teamid}.svg" alt={teamid} />
                 </div>
                 <p class="flex items-center tracking-wide">
                   {team.name.toUpperCase()}
@@ -108,7 +108,7 @@
                   <div class="flex items-center justify-center w-6">
                     <img
                       class="h-6"
-                      src="team/{opponent.id}.svg"
+                      src="teams/{opponent.id}.svg"
                       alt={opponent.id}
                     />
                   </div>

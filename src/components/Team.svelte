@@ -13,23 +13,23 @@
     >
       <!-- Trophies -->
       <div class="flex h-6 mt-1 space-x-1">
-        <img class="w-6" src={`icon/trophy.svg`} alt="3" />
+        <img class="w-6" src={`icons/trophy.svg`} alt="3" />
         <p class="text-md">3</p>
       </div>
       <!-- Logo -->
       <div class="flex justify-center w-32 h-32 p-2 bg-black bg-opacity-50">
-        <img class="h-full" src="team/{team.id}.svg" alt={team.name} />
+        <img class="h-full" src="teams/{team.id}.svg" alt={team.name} />
       </div>
       <!-- Name -->
       <h1 class="text-3xl font-bold">{team.name}</h1>
-      <!-- Country -->
+      <!-- countries -->
       <div class="flex items-center gap-1">
         <div
           class="flex w-5 h-5 overflow-hidden border-2 rounded-full border-silver"
         >
           <img
             class="object-cover"
-            src="country/{team.country}.svg"
+            src="countries/{team.country}.svg"
             alt={team.country}
           />
         </div>
@@ -52,7 +52,7 @@
       <!-- Player -->
       <img
         class="absolute translate-x-16"
-        src="player/{team.id}.webp"
+        src="players/{team.id}.webp"
         alt={team.name}
       />
     </div>

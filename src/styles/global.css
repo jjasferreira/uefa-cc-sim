@@ -20,6 +20,8 @@ h4 { font-size: 1.25em; }
 @theme {
   --color-ucl-navy: #010056;
   --color-ucl-blue: #0232FF;
+  --color-ucl-navy75-blue25: color-mix(in srgb, var(--color-ucl-navy) 75%, var(--color-ucl-blue) 25%);
+  --color-ucl-navy50-blue50: color-mix(in srgb, var(--color-ucl-navy) 50%, var(--color-ucl-blue) 50%);
   --color-ucl-silver: #B2BEBE;
   --color-ucl-purple: #9A00FF;
   --color-ucl-magenta: #FF51A2;
@@ -27,6 +29,9 @@ h4 { font-size: 1.25em; }
   --color-ucl-orange: #FF6D4F;
   --color-ucl-yellow: #FFD300;
   --color-ucl-green: #00F084;
+  --color-ucl-navy90-green10: color-mix(in srgb, var(--color-ucl-navy) 90%, var(--color-ucl-green) 10%);
+  --color-ucl-navy83-green17: color-mix(in srgb, var(--color-ucl-navy) 83%, var(--color-ucl-green) 17%);
+  --color-ucl-navy75-green25: color-mix(in srgb, var(--color-ucl-navy) 75%, var(--color-ucl-green) 25%);
   --color-ucl-cyan: #00EEFF;
   --font-champions-display: 'Champions Display', sans-serif;
   --font-champions: 'Champions', sans-serif;
@@ -51,6 +56,8 @@ h4 { font-size: 1.25em; }
 @custom-variant uel (&:where([data-uel] *));
 
 @theme {
+  --color-uel-black75-orange25: color-mix(in srgb, black 75%, var(--color-uel-orange) 25%);
+  --color-uel-black50-orange50: color-mix(in srgb, black 50%, var(--color-uel-orange) 50%);
   --color-uel-orange: #FF6900;
   --color-uel-aerospace: #FF5000;
   --color-uel-carbon: #333333;
