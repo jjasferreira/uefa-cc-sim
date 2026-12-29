@@ -1,8 +1,8 @@
-import { 
-  NUMBER_POTS, NUMBER_WEEKS, 
-  FIXTURES_PER_WEEK, DEBUG, 
-  getRandom, 
-  getRandomBetween 
+import {
+  NUMBER_POTS, NUMBER_WEEKS, TEAMS_PER_POT, FIXTURES_PER_POT,
+  MAX_DRAW_STEPS, MAX_WEEK_TRIES,
+  ROUND_KOPO_DRAWN, ROUND_RO16_DRAWN,
+  DEBUG, getRandom, getRandomBetween, getRandomLowest,
 } from "./constants.js";
 import { Team } from "./Team.js";
 import { Match } from "./Match.js";
@@ -30,173 +30,149 @@ const RO16_BRACKET = [
   [[], [4, 3]],
 ];
 
-// Randomly split a pair of positions between the two halves of the bracket
-const pick = (arr) => {
-  const val = getRandom(arr);
-  return [[val], [arr.find((n) => n !== val)]];
+// Calculate the odds of a draw and of a home win from the teams' coefficients
+const getOdds = (home, away) => {
+  const homeBoost = 0.05,
+    drawFactor = 0.03,
+    drawLimit = 0.5;
+  const homeProb = home.coefficient / (home.coefficient + away.coefficient) + homeBoost;
+  const drawOdds = Math.min(drawFactor / Math.abs(2 * homeProb - 1), drawLimit);
+  const homeOdds = homeProb * (1 - drawOdds);
+  return { drawOdds, homeOdds };
+};
+
+// Generate a random score that fits the odds
+const getScore = ({ drawOdds, homeOdds }) => {
+  // Difference between the teams' chances, from 0 (evenly matched) to 1
+  const diff = Math.min(Math.abs(2 * homeOdds + drawOdds - 1), 1);
+  const roll = Math.random();
+  if (roll < drawOdds) {
+    // Draw - likely more goals if teams are evenly matched
+    const maxGoals = Math.floor(7 * (1 - diff));
+    const goals = Math.floor(Math.pow(Math.random(), 2) * (maxGoals + 1));
+    return [goals, goals];
+  }
+  // Win - difference of goals is bigger the bigger the difference of chances are
+  const homeWins = roll < drawOdds + homeOdds;
+  const maxGoals = 1 + Math.floor((homeWins ? 10 : 7) * diff);
+  const winnerGoals = getRandomBetween(1, maxGoals);
+  const loserGoals = getRandomBetween(0, winnerGoals * (1 - diff) - 1);
+  return homeWins ? [winnerGoals, loserGoals] : [loserGoals, winnerGoals];
 };
 
 export class League {
   teams; // Map { tid: Team, ... }
   pots; // Array [ [tid1, tid2, ...], [tid3, ...], ... ]
   table; // Array [ tid1, tid2, ... ]
-  matches; // Map { mid: Match, ... }
-  rounds; // Array [ [mid1, mid2, ...], [mid3, ...], ... ]
-  round; // int
-  kopo; // Array [ [[pos, ...], [pos, ...]], ... ]
-  ro16; // Array [ [[pos, ...], [pos, ...]], ... ]
+  matches = new Map(); // Map { mid: Match, ... }
+  rounds = []; // Array [ [mid1, mid2, ...], [mid3, ...], ... ]
+  round = 0; // Last matchweek played, or knockout round drawn
+  kopo = structuredClone(KOPO_BRACKET); // Array [ [[pos, ...], [pos, ...]], ... ]
+  ro16 = structuredClone(RO16_BRACKET); // Array [ [[pos, ...], [pos, ...]], ... ]
 
   constructor(ids, teams) {
-    this.teams = new Map();
-    ids.forEach(id => this.teams.set(id, new Team(id, teams[id].name, teams[id].ground, teams[id].design, teams[id].country, teams[id].primary, teams[id].secondary, teams[id].coefficient)));
-    DEBUG && console.log("league.teams", this.teams);
+    this.pots = Array.from({ length: NUMBER_POTS }, (_, i) => ids.slice(i * TEAMS_PER_POT, (i + 1) * TEAMS_PER_POT));
+    this.teams = new Map(this.pots.flatMap((pot, i) => pot.map((id) => [id, new Team(id, teams[id], i + 1)])));
+    this.table = [...ids].sort((a, b) => teams[a].name.localeCompare(teams[b].name));
+    DEBUG && console.log("league", this);
+  }
 
-    this.pots = [...Array(NUMBER_POTS)].map(() => []);
-    ids.forEach((id, idx) => { const pot = Math.floor(idx / (ids.length / NUMBER_POTS)) + 1; this.teams.get(id).pot = pot; this.pots[pot - 1].push(id); });
-    DEBUG && console.log("league.pots", this.pots);
-
-    this.table = [...ids];
-    this.table.sort((a, b) => this.teams.get(a).name.localeCompare(this.teams.get(b).name));
-    DEBUG && console.log("league.table", this.table);
-
-    this.matches = new Map();
-    this.rounds = Array.from({ length: NUMBER_WEEKS }, () => []);
-    this.round = 0;
-    this.kopo = structuredClone(KOPO_BRACKET);
-    this.ro16 = structuredClone(RO16_BRACKET);
+  // Get the team with the fewest possible opponents left, in the first pair of pots still to be drawn
+  getNextDraw() {
+    for (let i = 0; i < NUMBER_POTS; i++) {
+      for (let j = i; j < NUMBER_POTS; j++) {
+        const ids = i === j ? this.pots[i] : [...this.pots[i], ...this.pots[j]];
+        const options = [];
+        for (const team of ids.map((id) => this.teams.get(id))) {
+          const other = team.pot === i + 1 ? j : i;
+          if (team.getVenuesAgainstPot(other + 1, this).length === FIXTURES_PER_POT) continue;
+          const opponents = this.pots[other].map((id) => this.teams.get(id)).filter((t) => t.isDrawableTo(team, this));
+          options.push({ team, opponents });
+        }
+        if (options.length > 0) return getRandomLowest(options, (option) => option.opponents.length);
+      }
+    }
+    // Every fixture has been drawn
+    return null;
   }
 
   attemptGenerateFixtures() {
-    let pots_ = structuredClone(this.pots);
     this.matches.clear();
-    for (let team of this.teams.values()) {
-      team.matches = [];
-    }
-    // For each pot i
-    for (let i = 0; i < NUMBER_POTS; i++) {
-      DEBUG && console.log("generateFixtures(): drawing pot =", i + 1);
-      // While there are teams in pot i
-      while (pots_[i].length > 0) {
-        // Get a drawing team from pot i
-        let t1 = this.teams.get(getRandom(pots_[i]));
-        DEBUG && console.log("generateFixtures(): drawing team =", t1.id);
-        // For each pot j after and including pot i
-        for (let j = i; j < NUMBER_POTS; j++) {
-          // Draw teams until number of fixtures of pot j is two
-          while (t1.matches.filter(id => {let m = this.matches.get(id); return this.teams.get(m.home === t1.id ? m.away : m.home).pot === j + 1;}).length < 2) {
-            let drawableTeams = pots_[j].map((id) => this.teams.get(id)).filter((t) => t.isDrawableTo(t1, this));
-            if (drawableTeams.length === 0) {
-              // No drawable teams available for drawing team in pot j
-              return false;
-            }
-            DEBUG && console.log("generateFixtures(): drawable teams =", drawableTeams.map((t) => t.id));
-            let t2 = getRandom(drawableTeams);
-            let loc = t1.getLocationForFixture(t2, this);
-            let home = loc === "Home" ? t1.id : t2.id;
-            let away = loc === "Home" ? t2.id : t1.id;
-            const matchid = this.matches.size;
-            this.matches.set(matchid, new Match(matchid, home, away));
-            t1.matches.push(matchid);
-            t2.matches.push(matchid);
-
-            DEBUG && console.log("generateFixtures(): drawn team =", t2.id, t2.pot, loc);
-          }
-        }
-        // Remove drawing team from pot i
-        pots_[i].splice(pots_[i].indexOf(t1.id), 1);
+    this.teams.forEach((team) => (team.matches = []));
+    let steps = 0;
+    // Draw one fixture, then the rest. If the rest can't be drawn, undo it and try another opponent
+    const draw = () => {
+      const next = this.getNextDraw();
+      if (!next) return true;
+      const { team: t1, opponents } = next;
+      while (opponents.length > 0 && steps < MAX_DRAW_STEPS) {
+        steps++;
+        const t2 = getRandom(opponents);
+        opponents.splice(opponents.indexOf(t2), 1);
+        const [home, away] = t1.getVenueAgainst(t2, this) === "Home" ? [t1, t2] : [t2, t1];
+        const match = new Match(this.matches.size, home.id, away.id);
+        this.matches.set(match.id, match);
+        t1.matches.push(match.id);
+        t2.matches.push(match.id);
+        DEBUG && console.log("generateFixtures(): drawn fixture =", home.id, away.id);
+        if (draw()) return true;
+        this.matches.delete(match.id);
+        t1.matches.pop();
+        t2.matches.pop();
       }
-    }
-    // Fixtures generated successfully
-    return true;
+      return false;
+    };
+    return draw();
   }
 
   generateFixtures() {
     let tries = 1;
-    while (!this.attemptGenerateFixtures()) {
-      tries++;
-    }
-    // It is taking on average 55 tries (from 15 attempts)
+    while (!this.attemptGenerateFixtures()) tries++;
     DEBUG && console.log("generateFixtures(): number of tries =", tries);
   }
 
+  // Pick matches so that every team plays once, or return null if some team is left without one
+  attemptFillWeek(matches) {
+    const week = [];
+    let waiting = [...this.teams.keys()];
+    while (waiting.length > 0) {
+      // Start with the team with the fewest matches to choose from
+      const options = waiting.map((id) => matches.filter((m) => m.hasTeam(id)));
+      const match = getRandom(getRandomLowest(options, (option) => option.length));
+      if (!match) return null;
+      week.push(match);
+      waiting = waiting.filter((id) => !match.hasTeam(id));
+      matches = matches.filter((m) => !m.hasTeam(match.home) && !m.hasTeam(match.away));
+    }
+    return week;
+  }
+
   attemptScheduleFixtures() {
-    let tries = 1;
-    let weeks = Array.from({ length: NUMBER_WEEKS }, () => []);
-    let matches_ = [...this.matches.values()];
-    let week = 0;
-    // For each matchweek
-    while (week < NUMBER_WEEKS) {
-      DEBUG && console.log("scheduleFixtures(): week =", week + 1);
-      let weekTries = 0;
-      let playingTeams = new Set();
-      let match = 0;
-      // For 18 fixtures
-      while (match < FIXTURES_PER_WEEK) {
-        // Choose a random fixture whose teams are not already playing in the current week
-        let availableFixtures = matches_.filter(
-          (f) => !playingTeams.has(f.home) && !playingTeams.has(f.away)
-        );
-        // If no available fixtures, reset the current matchweek and try again
-        if (availableFixtures.length === 0) {
-          if (weekTries > 1000) {
-            weeks = Array.from({ length: NUMBER_WEEKS }, () => []);
-            this.rounds = Array.from({ length: NUMBER_WEEKS }, () => []);
-            matches_ = [...this.matches.values()];
-            week = 0;
-            DEBUG &&
-              console.log("scheduleFixtures(): resetting week =", week + 1);
-          }
-          weeks[week] = [];
-          this.rounds[week] = [];
-          playingTeams.clear();
-          match = 0;
-          weekTries++;
-          tries++;
-          continue;
-        }
-        DEBUG &&
-          console.log(
-            "scheduleFixtures(): available fixtures =",
-            availableFixtures
-          );
-        let fixture = getRandom(availableFixtures);
-        DEBUG && console.log("scheduleFixtures(): chosen fixture =", fixture);
-        weeks[week].push(fixture);
-        this.rounds[week].push(fixture.id);
-        playingTeams.add(fixture.home);
-        playingTeams.add(fixture.away);
-        match++;
-      }
-      // Remove extra fixtures from the copy
-      matches_ = matches_.filter((f) => !weeks[week].includes(f));
-      week++;
+    const weeks = [];
+    let matches = [...this.matches.values()];
+    while (weeks.length < NUMBER_WEEKS) {
+      let week = null;
+      for (let tries = 0; !week && tries < MAX_WEEK_TRIES; tries++) week = this.attemptFillWeek(matches);
+      // The matches left can't fill a week
+      if (!week) return null;
+      weeks.push(week);
+      matches = matches.filter((m) => !week.includes(m));
     }
-    // Add matchweeks of fixtures to the teams
-    for (let week = 0; week < NUMBER_WEEKS; week++) {
-      for (let matchid of this.rounds[week]) {
-        this.matches.get(matchid).setRound(week + 1);
-      }
-    }
-    // Fixtures generated successfully
-    return tries;
+    return weeks;
   }
 
   scheduleFixtures() {
-    let tries = this.attemptScheduleFixtures();
-    // It is taking on average 2042 tries (from 15 attempts)
+    let tries = 1;
+    let weeks;
+    while (!(weeks = this.attemptScheduleFixtures())) tries++;
     DEBUG && console.log("scheduleFixtures(): number of tries =", tries);
+
+    weeks.forEach((week, i) => week.forEach((match) => (match.round = i + 1)));
+    this.rounds = weeks.map((week) => week.map((match) => match.id));
   }
 
   playMatchweek(week) {
-    DEBUG && console.log("playMatchweek(week): week =", week);
-    // Get the fixtures for the specific week
-    let matchids = this.rounds[week - 1];
-    // Simulate each match in the week
-    for (let matchid of matchids) {
-      // Play match and determine result
-      this.playMatch(this.matches.get(matchid));
-    }
-    // Mark the matchweek as played
+    this.rounds[week - 1].forEach((id) => this.playMatch(this.matches.get(id)));
     this.round = week;
     this.updateTable();
   }
@@ -204,96 +180,50 @@ export class League {
   playMatch(match) {
     const home = this.teams.get(match.home);
     const away = this.teams.get(match.away);
-
-    // Calculate odds
-    const homeBoost = 0.05,
-      drawFactor = 0.02,
-      drawLimit = 0.5;
-    const homeProb =
-      home.coefficient / (home.coefficient + away.coefficient) + homeBoost;
-    const drawOdds = Math.min(
-      drawFactor / Math.abs(2 * homeProb - 1),
-      drawLimit
-    );
-    const homeOdds = homeProb * (1 - drawOdds);
-
-    // Generate random number to determine winner
-    const diff = Math.min(Math.abs(2 * homeOdds + drawOdds - 1), 1);
-    const roll = Math.random();
-    let homeGoals, awayGoals;
-    if (roll < drawOdds) {
-      // Draw - likely more goals if teams are evenly matched
-      const maxGoals = Math.floor(7 * (1 - diff));
-      homeGoals = awayGoals = Math.floor(
-        Math.pow(Math.random(), 2) * (maxGoals + 1)
-      );
-      home.points++, away.points++;
-      home.draws++, away.draws++;
-    } else if (roll < drawOdds + homeOdds) {
-      // Home win - difference of goals is bigger the bigger the difference of chances are
-      const maxGoals = 1 + Math.floor(10 * diff);
-      homeGoals = getRandomBetween(1, maxGoals);
-      awayGoals = getRandomBetween(0, homeGoals * (1 - diff) - 1);
-      home.points += 3;
-      home.wins++, away.losses++;
-    } else {
-      // Away win
-      const maxGoals = 1 + Math.floor(7 * diff);
-      awayGoals = getRandomBetween(1, maxGoals);
-      homeGoals = getRandomBetween(0, awayGoals * (1 - diff) - 1);
-      away.points += 3;
-      home.losses++, away.wins++;
-    }
+    const [homeGoals, awayGoals] = getScore(getOdds(home, away));
     match.setResult(homeGoals, awayGoals);
-    home.matchesPlayed++, away.matchesPlayed++;
-    (home.goalsFor += homeGoals), (away.goalsFor += awayGoals);
-    (home.goalsAgainst += awayGoals), (away.goalsAgainst += homeGoals);
+    home.addResult(homeGoals, awayGoals);
+    away.addResult(awayGoals, homeGoals);
   }
 
   updateTable() {
-    // Convert teams map to array and sort it by points, goal difference and goals scored
-    let teamsArray = Array.from(this.teams.values());
-    teamsArray.sort((a, b) => {
-      if (a.points !== b.points) return b.points - a.points;
-      if (a.goalsFor - a.goalsAgainst !== b.goalsFor - b.goalsAgainst)
-        return b.goalsFor - b.goalsAgainst - (a.goalsFor - a.goalsAgainst);
-      return b.goalsFor - a.goalsFor;
-    });
-    // Map to array of team IDs only
-    this.table = teamsArray.map((team) => team.id);
-    // Update each team.position accordingly
-    this.table.forEach((tid, idx) => {
-      this.teams.get(tid).position = idx + 1;
-    });
+    // Sort teams by points, goal difference and goals scored
+    const teams = [...this.teams.values()].sort(
+      (a, b) => b.points - a.points || b.goalDifference - a.goalDifference || b.goalsFor - a.goalsFor
+    );
+    teams.forEach((team, i) => (team.position = i + 1));
+    this.table = teams.map((team) => team.id);
     DEBUG && console.log("updateTable(): table =", this.table);
   }
 
-  getKOPOPairings() {
-    // return array of [team1Array, team2Array] instead of object
-    return this.kopo.map(([team1, team2]) => [
-      team1.map((pos) => this.teams.get(this.table[pos - 1])),
-      team2.map((pos) => this.teams.get(this.table[pos - 1])),
-    ]);
+  // Get the teams in each tie of a bracket. A side has two teams before its draw, and none if still unknown
+  getPairings(bracket) {
+    const getTeams = (positions) => positions.map((pos) => this.teams.get(this.table[pos - 1]));
+    return bracket.map(([side1, side2]) => ({ team1: getTeams(side1), team2: getTeams(side2) }));
   }
 
-  drawKOPO() {
-    for (let i = 0; i < 4; i++) {
-      [this.kopo[i][0], this.kopo[i + 4][0]] = pick(this.kopo[i][0]);
-      [this.kopo[i][1], this.kopo[i + 4][1]] = pick(this.kopo[i][1]);
+  // Randomly split each pair of positions between the two halves of a bracket
+  drawBracket(bracket) {
+    const half = bracket.length / 2;
+    for (let i = 0; i < half; i++) {
+      for (const side of [0, 1]) {
+        const pair = bracket[i][side];
+        if (pair.length !== 2) continue;
+        const drawn = getRandom(pair);
+        bracket[i][side] = [drawn];
+        bracket[i + half][side] = pair.filter((pos) => pos !== drawn);
+      }
     }
-    return this.kopo;
   }
 
-  drawRO16() {
-    for (let i = 0; i < 4; i++) {
-      [this.ro16[i][1], this.ro16[i + 4][1]] = pick(this.ro16[i][1]);
+  // Draw the next knockout round
+  drawKnockout() {
+    if (this.round === NUMBER_WEEKS) {
+      this.drawBracket(this.kopo);
+      this.round = ROUND_KOPO_DRAWN;
+    } else if (this.round === ROUND_KOPO_DRAWN) {
+      this.drawBracket(this.ro16);
+      this.round = ROUND_RO16_DRAWN;
     }
-    return this.ro16;
-  }
-
-  getRO16Pairings() {
-    return this.ro16.map(([_, pair2]) => ({
-      team2: pair2.map((pos) => this.teams.get(this.table[pos - 1])),
-    }));
   }
 }

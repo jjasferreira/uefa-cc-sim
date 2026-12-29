@@ -1,25 +1,35 @@
 export class Match {
   id;
-  home;
-  away;
-  round;
-  played;
+  home; // tid
+  away; // tid
+  round = null; // Matchweek, once scheduled
+  played = false;
   homeGoals;
   awayGoals;
-  //homeOdds;
-  //drawOdds;
-  //awayOdds;
 
-  constructor(id, home, away, round = null) {
+  constructor(id, home, away) {
     this.id = id;
     this.home = home;
     this.away = away;
-    this.round = round;
-    this.played = false;
   }
 
-  setRound(round) {
-    this.round = round;
+  hasTeam(tid) {
+    return this.home === tid || this.away === tid;
+  }
+
+  opponentOf(tid) {
+    return this.home === tid ? this.away : this.home;
+  }
+
+  venueOf(tid) {
+    return this.home === tid ? "Home" : "Away";
+  }
+
+  // "W", "D" or "L"
+  resultOf(tid) {
+    if (this.homeGoals === this.awayGoals) return "D";
+    const winner = this.homeGoals > this.awayGoals ? this.home : this.away;
+    return winner === tid ? "W" : "L";
   }
 
   setResult(homeGoals, awayGoals) {

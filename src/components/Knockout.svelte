@@ -11,7 +11,7 @@
       <p class="text-sm font-semibold text-center bg-ucl-green text-ucl-navy">
         KO PLAY-OFFS
       </p>
-      {#each kopo as [team1, team2]}
+      {#each kopo as { team1, team2 }}
         <KnockoutTie {team1} {team2} />
       {/each}
     </div>
@@ -21,8 +21,8 @@
       <p class="text-sm font-semibold text-center bg-ucl-magenta">
         ROUND OF 16
       </p>
-      {#each ro16 as tie}
-        <KnockoutTie team2={tie.team2} />
+      {#each ro16 as { team1, team2 }}
+        <KnockoutTie {team1} {team2} />
       {/each}
     </div>
 

@@ -1,12 +1,12 @@
 <script>
-  let { team1, team2, match1, match2, league } = $props();
+  let { team1 = [], team2 = [] } = $props();
 </script>
 
 <article class="flex w-60">
   <div class="flex flex-col flex-1 min-w-0">
     <!-- Team 1 -->
     <div class="flex w-full h-8 bg-ucl-navy hover:bg-ucl-blue">
-      {#if Array.isArray(team1)}
+      {#if team1.length > 0}
         <div class="flex items-center w-full justify-between px-2">
           <div class="flex gap-1.5">
             <span class="text-sm font-bold pt-0.75 w-4"
@@ -51,7 +51,7 @@
     </div>
     <!-- Team 2 -->
     <div class="flex w-full h-8 bg-ucl-navy75-blue25 hover:bg-ucl-blue">
-      {#if Array.isArray(team2)}
+      {#if team2.length > 0}
         <div class="flex items-center w-full justify-between px-2">
           <div class="flex gap-1.5">
             <span class="text-sm font-bold pt-0.75 w-4"
@@ -95,7 +95,7 @@
       {/if}
     </div>
   </div>
-  {#if Array.isArray(team1) && team1.length === 1 && Array.isArray(team2) && team2.length === 1}
+  {#if team1.length === 1 && team2.length === 1}
     <div class="shrink-0 flex flex-col w-8 group">
       <span
         class="flex items-center justify-center h-8 group-hover:bg-ucl-blue bg-ucl-navy"

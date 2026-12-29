@@ -15,6 +15,7 @@
   import uel from "@assets/icons/uel.svg?raw";
 
   import { League } from "@assets/League.js";
+  import { NUMBER_WEEKS } from "@assets/constants.js";
 
   let comp = $state("ucl");
   let icon = $state(ucl);
@@ -25,8 +26,8 @@
   // Increment this after every action that changes the league.
   let version = $state(0);
   const round = $derived((version, league.round));
-  const kopo = $derived((version, league.getKOPOPairings()));
-  const ro16 = $derived((version, league.getRO16Pairings()));
+  const kopo = $derived((version, league.getPairings(league.kopo)));
+  const ro16 = $derived((version, league.getPairings(league.ro16)));
   let generated = $state(false);
   let scheduled = $state(false);
   let tab = $state("about");
@@ -62,13 +63,7 @@
   }
 
   async function drawKnockout() {
-    if (league.round === 8) {
-      league.drawKOPO();
-      league.round = 9;
-    } else if (league.round === 9) {
-      league.drawRO16();
-      league.round = 10;
-    }
+    league.drawKnockout();
     version++;
   }
 </script>
@@ -116,7 +111,7 @@
           bind:tab
           id="knockout"
           onclick={() => (tab = "knockout")}
-          add={round < 8
+          add={round < NUMBER_WEEKS
             ? "!pointer-events-none !border-ucl-silver !text-ucl-silver"
             : ""}
         />
@@ -159,7 +154,7 @@
         <div
           class="max-w-full min-h-11 overflow-x-auto scrollbar-none px-3 mt-1.5 py-1.5 flex gap-2"
         >
-          {#each Array(8) as _, i}
+          {#each Array(NUMBER_WEEKS) as _, i}
             <Button
               bind:tab={tabMatchweek}
               id={i + 1}

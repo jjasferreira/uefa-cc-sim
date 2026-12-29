@@ -1,25 +1,17 @@
-import { FIXTURES_PER_POT, LOCATIONS, getRandom } from "./constants.js";
+import { FIXTURES_PER_POT, MAX_OPPONENTS_PER_COUNTRY, VENUES, getRandom } from "./constants.js";
 
 export class Team {
-  id;
-  name;
-  ground;
-  country;
-  color;
-  coefficient;
-  pot;
+  matches = []; // Array [ mid1, mid2, ... ]
+  matchesPlayed = 0;
+  wins = 0;
+  draws = 0;
+  losses = 0;
+  goalsFor = 0;
+  goalsAgainst = 0;
+  points = 0;
+  position = 0;
 
-  matches;
-  matchesPlayed;
-  wins;
-  draws;
-  losses;
-  goalsFor;
-  goalsAgainst;
-  points;
-  position;
-
-  constructor(id, name, ground, design, country, primary, secondary, coefficient, pot) {
+  constructor(id, { name, ground, design, country, primary, secondary, coefficient }, pot) {
     this.id = id;
     this.name = name;
     this.ground = ground;
@@ -29,68 +21,70 @@ export class Team {
     this.secondary = secondary;
     this.coefficient = coefficient;
     this.pot = pot;
+  }
 
-    this.matches = [];
-    this.matchesPlayed = 0;
-    this.wins = 0;
-    this.draws = 0;
-    this.losses = 0;
-    this.goalsFor = 0;
-    this.goalsAgainst = 0;
-    this.points = 0;
-    this.position = 0;
+  get goalDifference() {
+    return this.goalsFor - this.goalsAgainst;
+  }
+
+  getMatches(league) {
+    return this.matches.map((id) => league.matches.get(id));
+  }
+
+  getOpponents(league) {
+    return this.getMatches(league).map((m) => league.teams.get(m.opponentOf(this.id)));
+  }
+
+  // Get the venues of the fixtures already drawn against teams from a pot
+  getVenuesAgainstPot(pot, league) {
+    return this.getMatches(league)
+      .filter((m) => league.teams.get(m.opponentOf(this.id)).pot === pot)
+      .map((m) => m.venueOf(this.id));
+  }
+
+  hasReachedCountryLimit(country, league) {
+    return this.getOpponents(league).filter((t) => t.country === country).length >= MAX_OPPONENTS_PER_COUNTRY;
   }
 
   isDrawableTo(other, league) {
-    // Not if this team is the same as the other
-    if (this === other) return false;
-    // Not if this team is from the same country as the other
+    // Not if both teams are from the same country (or are the same team)
     if (this.country === other.country) return false;
-
-    const thisMatches = this.matches.map((id) => league.matches.get(id));
-    const otherMatches = other.matches.map((id) => league.matches.get(id));
-
+    // Not if either team already has the most opponents allowed from the other's country
+    if (this.hasReachedCountryLimit(other.country, league)) return false;
+    if (other.hasReachedCountryLimit(this.country, league)) return false;
     // Not if there is already a fixture between these two teams
-    if (thisMatches.some((m) => m.home === other.id || m.away === other.id)) return false;
-
-    // Helper to get opponent info from a match relative to a team
-    const getOpp = (m, team) => league.teams.get(m.home === team.id ? m.away : m.home);
-    const getLoc = (m, team) => (m.home === team.id ? "Home" : "Away");
+    if (this.getOpponents(league).includes(other)) return false;
 
     // Not if this team already has 2 fixtures against teams in other's pot
-    const thisPotMatches = thisMatches.filter((m) => getOpp(m, this).pot === other.pot);
-    if (thisPotMatches.length === FIXTURES_PER_POT) return false;
-
-    // Not if both teams have a fixture in each other's pot at the exact same location
-    const otherPotMatches = otherMatches.filter((m) => getOpp(m, other).pot === this.pot);
-    if (
-      thisPotMatches.some((m1) =>
-        otherPotMatches.some((m2) => getLoc(m1, this) === getLoc(m2, other))
-      )
-    ) return false;
-
-    return true;
+    const venues = this.getVenuesAgainstPot(other.pot, league);
+    if (venues.length === FIXTURES_PER_POT) return false;
+    // Not if both teams have a fixture in each other's pot at the exact same venue
+    const otherVenues = other.getVenuesAgainstPot(this.pot, league);
+    return !venues.some((venue) => otherVenues.includes(venue));
   }
 
-  getLocationForFixture(other, league) {
-    const thisMatches = this.matches.map((id) => league.matches.get(id));
-    const otherMatches = other.matches.map((id) => league.matches.get(id));
+  // Get the venue where this team would play the other
+  getVenueAgainst(other, league) {
+    // If this team already plays a team in other's pot, pick the opposite venue
+    const [venue] = this.getVenuesAgainstPot(other.pot, league);
+    if (venue) return venue === "Home" ? "Away" : "Home";
+    // If the other team already plays a team in this team's pot, it needs the opposite venue, so take the same one
+    const [otherVenue] = other.getVenuesAgainstPot(this.pot, league);
+    return otherVenue ?? getRandom(VENUES);
+  }
 
-    const getOpp = (m, team) => league.teams.get(m.home === team.id ? m.away : m.home);
-    const getLoc = (m, team) => (m.home === team.id ? "Home" : "Away");
-
-    // If this team already played a team in other's pot, pick the opposite location
-    const thisPotMatch = thisMatches.find((m) => getOpp(m, this).pot === other.pot);
-    if (thisPotMatch) {
-      return getLoc(thisPotMatch, this) === "Home" ? "Away" : "Home";
+  addResult(goalsFor, goalsAgainst) {
+    this.matchesPlayed++;
+    this.goalsFor += goalsFor;
+    this.goalsAgainst += goalsAgainst;
+    if (goalsFor > goalsAgainst) {
+      this.wins++;
+      this.points += 3;
+    } else if (goalsFor === goalsAgainst) {
+      this.draws++;
+      this.points++;
+    } else {
+      this.losses++;
     }
-
-    // If the other team already played a team in this team's pot, match their required opposite
-    const otherPotMatch = otherMatches.find((m) => getOpp(m, other).pot === this.pot);
-    if (otherPotMatch) {
-      return getLoc(otherPotMatch, other) === "Home" ? "Home" : "Away";
-    }
-
-    return getRandom(LOCATIONS);
   }
 }

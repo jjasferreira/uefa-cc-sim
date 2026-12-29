@@ -69,19 +69,13 @@
           <td class="font-bold">{team.points}</td>
           <td>{team.goalsFor}</td>
           <td>{team.goalsAgainst}</td>
-          <td>{team.goalsFor - team.goalsAgainst}</td>
+          <td>{team.goalDifference}</td>
           <td class="flex items-center h-10 gap-px pl-2 pr-4">
             {#each team.matches
               .map((matchid) => matches.get(matchid))
               .filter((m) => m.played)
               .sort((a, b) => a.round - b.round) as m, i}
-              {@const result =
-                m.homeGoals === m.awayGoals
-                  ? "D"
-                  : (team.id === m.home) & (m.homeGoals > m.awayGoals) ||
-                      (team.id === m.away) & (m.awayGoals > m.homeGoals)
-                    ? "W"
-                    : "L"}
+              {@const result = m.resultOf(team.id)}
               <div class="flex flex-col items-center justify-center">
                 <div
                   class="relative flex items-center justify-center w-3.75 h-3.75 {result ===

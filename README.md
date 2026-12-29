@@ -113,8 +113,8 @@ The site is built with Astro 7, Svelte 5 and Tailwind CSS 4, and runs entirely i
 ### Simulation
 
 1. **Pots:** the team list is split, in order, into 4 pots of 9.
-2. **Draw:** each team gets two opponents from each pot, one at home and one away, and never from its own country. If the random draw reaches a dead end, it starts again.
-3. **Schedule:** the 144 matches are placed at random into 8 matchweeks of 18, with each team playing once a week. This also retries when it gets stuck.
+2. **Draw:** each team gets two opponents from each pot, one at home and one away, never from its own country, and at most two from any other country. The team with the fewest possible opponents left is always drawn next. If the draw reaches a dead end, it undoes the latest fixtures and tries others, and starts again if that takes too long.
+3. **Schedule:** the 144 matches are placed at random into 8 matchweeks of 18, with each team playing once a week. The team with the fewest matches left to choose from goes first, and it retries when it gets stuck.
 4. **Results:** the odds of a win, draw or loss come from the two teams' coefficients plus a small home advantage. A random score is then generated to fit the result.
 5. **Table:** teams are sorted by points, then goal difference, then goals scored. The top 8 go to the round of 16, 9th to 24th go to the play-offs, and the rest are eliminated.
 

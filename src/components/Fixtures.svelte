@@ -85,17 +85,12 @@
             {#each team.matches
               .map((matchid) => matches.get(matchid))
               .sort((a, b) => {
-                const aPot = team.id === a.home ? teams.get(a.away).pot : teams.get(a.home).pot;
-                const bPot = team.id === b.home ? teams.get(b.away).pot : teams.get(b.home).pot;
-                if (aPot === bPot) {
-                  return team.id === a.home ? -1 : 1;
-                }
-                return aPot - bPot;
+                const aPot = teams.get(a.opponentOf(team.id)).pot;
+                const bPot = teams.get(b.opponentOf(team.id)).pot;
+                // By pot, then home before away
+                return aPot - bPot || (a.home === team.id ? -1 : 1);
               }) as match, i}
-              {@const opponent =
-                team.id === match.home
-                  ? teams.get(match.away)
-                  : teams.get(match.home)}
+              {@const opponent = teams.get(match.opponentOf(team.id))}
               <td>
                 <button
                   class="flex relative w-full h-9 py-1 transition px-2.75 gap-1.5 cursor-pointer hover:bg-(--pot-color)/50 {i %

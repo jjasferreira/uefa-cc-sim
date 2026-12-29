@@ -3,19 +3,33 @@
 </script>
 
 <section
-  class="fixed inset-0 flex items-center justify-center bg-black/25 backdrop-blur-sm"
-  style="--team-color: {team.color};
-         --team-dark-color: color-mix(in srgb, {team.color}, black 15%)"
+  class="fixed inset-0 z-50 flex items-center justify-center"
+  style="--team-color: {team.primary};
+         --team-dark-color: color-mix(in srgb, {team.primary}, black 15%)"
 >
-  <div class="w-full max-w-md p-6 shadow-xl bg-(--team-dark-color) rounded-xl">
+  <!-- Backdrop -->
+  <button
+    type="button"
+    aria-label="Close"
+    onclick={onClose}
+    class="absolute inset-0 bg-black/25 backdrop-blur-sm"
+  ></button>
+  <div
+    class="relative w-full max-w-md p-6 shadow-xl bg-(--team-dark-color) rounded-xl"
+    style="color: oklch(from var(--team-dark-color) clamp(0, (0.6 - l) * 1000, 1) 0 0)"
+  >
+    <!-- Close -->
+    <button
+      type="button"
+      aria-label="Close"
+      onclick={onClose}
+      class="absolute z-10 flex items-center justify-center w-8 h-8 text-white transition rounded-full cursor-pointer top-3 right-3 bg-black/50 hover:bg-black/75"
+    >
+      ✕
+    </button>
     <div
       class="flex flex-col items-center justify-between pb-3 border-b border-gray-200"
     >
-      <!-- Trophies -->
-      <div class="flex h-6 mt-1 space-x-1">
-        <img class="w-6" src={`icons/trophy.svg`} alt="3" />
-        <p class="text-md">3</p>
-      </div>
       <!-- Logo -->
       <div class="flex justify-center w-32 h-32 p-2 bg-black bg-opacity-50">
         <img class="h-full" src="teams/{team.id}.svg" alt={team.name} />
@@ -38,15 +52,6 @@
     </div>
     <!-- Top part -->
     <div class="">
-      <!-- Close -->
-      <div class="absolute top-3 left-3">
-        <button
-          onclick={onClose}
-          class="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-        >
-          ✕
-        </button>
-      </div>
       <!-- Content -->
       <div class="absolute bottom-6 left-3"></div>
       <!-- Player -->
@@ -62,18 +67,6 @@
       <p><strong>Pot:</strong> {team.pot}</p>
       <p><strong>Points:</strong> {team.points}</p>
       <p>Matches Played: {team.matchesPlayed}</p>
-      <!--
-            <p>Wins: {team.wins}</p>
-            <p>Draws: {team.draws}</p>
-            <p>Losses: {team.losses}</p>
-            <p>Goals For: {team.goalsFor}</p>
-            <p>Goals Against: {team.goalsAgainst}</p>
-            <p>Fixtures:</p>
-            {#each team.fixtures as fixture}
-                <p>{fixture.id}</p>
-            {/each}
-            fixtures{8 objects {id, location, matchweek, pot, result}}
-            -->
     </div>
   </div>
 </section>
