@@ -105,7 +105,7 @@ The site is built with Astro 7, Svelte 5 and Tailwind CSS 4, and runs entirely i
 | Path | Contents |
 |---|---|
 | [src/content/](src/content/) | `competition.json` lists each competition's teams in seeding order; `teams.json` holds names, grounds, colours and coefficients |
-| [src/assets/](src/assets/) | The simulation (`League.svelte.js`, `Team.js`, `Match.js`, `constants.js`), plus fonts and icons |
+| [src/assets/](src/assets/) | The simulation (`League.js`, `Team.js`, `Match.js`, `constants.js`), plus fonts and icons |
 | [src/components/](src/components/) | Roughly one Svelte component per tab, plus shared ones such as the team pop-up |
 | [src/styles/global.css](src/styles/global.css) | Fonts, colours and the `ucl:` and `uel:` Tailwind variants that theme each competition |
 | [public/](public/) | Team crests, country flags and player images |
@@ -120,7 +120,7 @@ The site is built with Astro 7, Svelte 5 and Tailwind CSS 4, and runs entirely i
 
 ### State and reactivity
 
-The simulation classes are mostly plain JavaScript. Only `league.round` and the knockout brackets use Svelte's `$state`, so changes to other fields appear when `round` changes or a tab is reopened.
+The simulation classes are plain JavaScript and don't depend on Svelte, so they can also run in Node. As Svelte can't see them change, [Simulator.svelte](src/components/Simulator.svelte) increments a `version` counter after each action, which refreshes the round and the knockout pairings. Changes to other fields appear when `round` changes or a tab is reopened.
 
 To see what the draw and scheduling are doing, set `DEBUG` to `true` in [constants.js](src/assets/constants.js).
 

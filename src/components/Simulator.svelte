@@ -14,13 +14,19 @@
   import ucl from "@assets/icons/ucl.svg?raw";
   import uel from "@assets/icons/uel.svg?raw";
 
-  import { League } from "@assets/League.svelte.js";
+  import { League } from "@assets/League.js";
 
   let comp = $state("ucl");
   let icon = $state(ucl);
   let swap = $state(uel);
   let title = $state("Champions League Simulator");
-  let league = $state(new League(competition["ucl"], teams));
+  let league = $state.raw(new League(competition["ucl"], teams));
+  // League is plain JavaScript, so Svelte can't see it change.
+  // Increment this after every action that changes the league.
+  let version = $state(0);
+  const round = $derived((version, league.round));
+  const kopo = $derived((version, league.getKOPOPairings()));
+  const ro16 = $derived((version, league.getRO16Pairings()));
   let generated = $state(false);
   let scheduled = $state(false);
   let tab = $state("about");
@@ -40,17 +46,19 @@
 
   async function generateFixtures() {
     league.generateFixtures();
+    version++;
     generated = true;
   }
 
   async function scheduleFixtures() {
     league.scheduleFixtures();
+    version++;
     scheduled = true;
   }
 
   async function playMatchweek(week) {
     league.playMatchweek(week);
-    league.round = week;
+    version++;
   }
 
   async function drawKnockout() {
@@ -61,6 +69,7 @@
       league.drawRO16();
       league.round = 10;
     }
+    version++;
   }
 </script>
 
@@ -107,7 +116,7 @@
           bind:tab
           id="knockout"
           onclick={() => (tab = "knockout")}
-          add={league?.round < 8
+          add={round < 8
             ? "!pointer-events-none !border-ucl-silver !text-ucl-silver"
             : ""}
         />
@@ -138,7 +147,7 @@
           teams={league.teams}
           matches={league.matches}
           {scheduled}
-          round={league.round}
+          {round}
         />
       {/if}
     {:else if tab === "matches"}
@@ -155,7 +164,7 @@
               bind:tab={tabMatchweek}
               id={i + 1}
               onclick={() => (tabMatchweek = i + 1)}
-              add={league.round >= i + 1
+              add={round >= i + 1
                 ? "border-ucl-green! text-ucl-navy! bg-ucl-green!"
                 : ""}
             />
@@ -166,7 +175,7 @@
           <Button
             id="play"
             onclick={() => playMatchweek(tabMatchweek)}
-            add={league.round !== tabMatchweek - 1
+            add={round !== tabMatchweek - 1
               ? "pointer-events-none! border-ucl-silver! text-ucl-silver!"
               : ""}
           />
@@ -176,7 +185,7 @@
           rounds={league.rounds}
           matches={league.matches}
           teams={league.teams}
-          round={league.round}
+          {round}
         />
       {/if}
     {:else if tab === "table"}
@@ -189,7 +198,7 @@
       <div class="mt-1.5 py-1.5">
         <Button id="draw" onclick={() => drawKnockout()} />
       </div>
-      <Knockout {league} />
+      <Knockout {kopo} {ro16} />
     {/if}
 
     <!-- <Footer /> -->

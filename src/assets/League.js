@@ -7,7 +7,8 @@ import {
 import { Team } from "./Team.js";
 import { Match } from "./Match.js";
 
-export let kopo = $state([
+// Initial brackets, as table positions. Each league gets its own copy.
+const KOPO_BRACKET = [
   [[17, 18], [15, 16]],
   [[23, 24], [9, 10]],
   [[21, 22], [11, 12]],
@@ -16,9 +17,9 @@ export let kopo = $state([
   [[24, 23], [10, 9]],
   [[22, 21], [12, 11]],
   [[20, 19], [14, 13]],
-]);
+];
 
-export let ro16 = $state([
+const RO16_BRACKET = [
   [[], [1, 2]],
   [[], [7, 8]],
   [[], [5, 6]],
@@ -27,7 +28,13 @@ export let ro16 = $state([
   [[], [8, 7]],
   [[], [6, 5]],
   [[], [4, 3]],
-]);
+];
+
+// Randomly split a pair of positions between the two halves of the bracket
+const pick = (arr) => {
+  const val = getRandom(arr);
+  return [[val], [arr.find((n) => n !== val)]];
+};
 
 export class League {
   teams; // Map { tid: Team, ... }
@@ -35,7 +42,9 @@ export class League {
   table; // Array [ tid1, tid2, ... ]
   matches; // Map { mid: Match, ... }
   rounds; // Array [ [mid1, mid2, ...], [mid3, ...], ... ]
-  round = $state(0); // int
+  round; // int
+  kopo; // Array [ [[pos, ...], [pos, ...]], ... ]
+  ro16; // Array [ [[pos, ...], [pos, ...]], ... ]
 
   constructor(ids, teams) {
     this.teams = new Map();
@@ -53,6 +62,8 @@ export class League {
     this.matches = new Map();
     this.rounds = Array.from({ length: NUMBER_WEEKS }, () => []);
     this.round = 0;
+    this.kopo = structuredClone(KOPO_BRACKET);
+    this.ro16 = structuredClone(RO16_BRACKET);
   }
 
   attemptGenerateFixtures() {
@@ -207,7 +218,7 @@ export class League {
     const homeOdds = homeProb * (1 - drawOdds);
 
     // Generate random number to determine winner
-    const diff = Math.abs(2 * homeOdds + drawOdds - 1);
+    const diff = Math.min(Math.abs(2 * homeOdds + drawOdds - 1), 1);
     const roll = Math.random();
     let homeGoals, awayGoals;
     if (roll < drawOdds) {
@@ -259,30 +270,30 @@ export class League {
 
   getKOPOPairings() {
     // return array of [team1Array, team2Array] instead of object
-    return kopo.map(([team1, team2]) => [
+    return this.kopo.map(([team1, team2]) => [
       team1.map((pos) => this.teams.get(this.table[pos - 1])),
       team2.map((pos) => this.teams.get(this.table[pos - 1])),
     ]);
   }
 
   drawKOPO() {
-    const pick = (arr) => {
-      const val = getRandom(arr);
-      return [[val], [arr.find((n) => n !== val)]];
-    };
     for (let i = 0; i < 4; i++) {
-      [kopo[i][0], kopo[i + 4][0]] = pick(kopo[i][0]);
-      [kopo[i][1], kopo[i + 4][1]] = pick(kopo[i][1]);
+      [this.kopo[i][0], this.kopo[i + 4][0]] = pick(this.kopo[i][0]);
+      [this.kopo[i][1], this.kopo[i + 4][1]] = pick(this.kopo[i][1]);
     }
-    return kopo;
+    return this.kopo;
+  }
+
+  drawRO16() {
+    for (let i = 0; i < 4; i++) {
+      [this.ro16[i][1], this.ro16[i + 4][1]] = pick(this.ro16[i][1]);
+    }
+    return this.ro16;
   }
 
   getRO16Pairings() {
-    return ro16.map(([_, pair2]) => ({
-      team2: [
-        this.teams.get(this.table[pair2[0] - 1]),
-        this.teams.get(this.table[pair2[1] - 1]),
-      ],
+    return this.ro16.map(([_, pair2]) => ({
+      team2: pair2.map((pos) => this.teams.get(this.table[pos - 1])),
     }));
   }
 }

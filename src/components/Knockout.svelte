@@ -1,10 +1,7 @@
 <script>
   import KnockoutTie from "@components/KnockoutTie.svelte";
 
-  let { league } = $props();
-
-  const kopo = $derived(league.getKOPOPairings());
-  const ro16 = $derived(league.getRO16Pairings());
+  let { kopo, ro16 } = $props();
 </script>
 
 <section class="max-w-full px-8 overflow-x-auto scrollbar-none">
@@ -14,8 +11,8 @@
       <p class="text-sm font-semibold text-center bg-ucl-green text-ucl-navy">
         KO PLAY-OFFS
       </p>
-      {#each kopo as tie}
-        <KnockoutTie team1={tie.team1} team2={tie.team2} />
+      {#each kopo as [team1, team2]}
+        <KnockoutTie {team1} {team2} />
       {/each}
     </div>
 
